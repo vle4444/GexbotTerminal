@@ -29,34 +29,75 @@ wails3 version
 
 ## Running the Application
 
-### Development Mode (with hot reload)
+Run these from the project root (the directory that contains `go.mod`).
+
+### Development Mode
+
+Plain Go (no Wails CLI required — the frontend is `go:embed`-ed):
 ```bash
-cd GO
+go run .
+```
+Or via Taskfile:
+```bash
+task dev
+```
+
+For hot reload of the frontend, use the Wails CLI:
+```bash
 wails3 dev
 ```
-This is similar to running `python Market_Terminal_Gexbot.py` - it starts the app and automatically reloads on changes.
 
 ### Production Build
 ```bash
-cd GO
-wails3 build
+go build -o bin/market-terminal.exe .
 ```
-This creates a single executable in `build/bin/market-terminal.exe` that you can double-click to run.
+Or:
+```bash
+task            # default task = windows:build
+```
+Produces a single standalone `bin/market-terminal.exe`. No Python or other runtime dependencies.
 
-### Running the Built App
-- **Windows**: Double-click `build/bin/market-terminal.exe`
-- The executable is standalone - no Python or other dependencies needed
+To embed the icon resource into the .exe:
+```bash
+go install github.com/tc-hib/go-winres@latest
+go-winres make
+go build -o bin/market-terminal.exe .
+```
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — high-level system design, data flow, where to look for what
+- [CONFIGURATION.md](CONFIGURATION.md) — every setting in `config.yaml`, API key precedence, first-run flow
+- [QUICK_START.md](QUICK_START.md) / [SETUP.md](SETUP.md) — install instructions
+- [DISCLAIMER.md](DISCLAIMER.md) — must read
+
+Per-package docs:
+- [internal/api](internal/api/README.md), [internal/scheduler](internal/scheduler/README.md), [internal/coordinator](internal/coordinator/README.md), [internal/database](internal/database/README.md)
+- [internal/config](internal/config/README.md), [internal/utils](internal/utils/README.md), [internal/charts](internal/charts/README.md)
+- [frontend](frontend/README.md)
 
 ## Project Structure
 
-- `main.go` - Application entry point
-- `app.go` - Main application struct
-- `internal/` - Go packages (backend logic)
-- `frontend/` - Web frontend (HTML/JS/CSS)
-- `build/` - Build output (generated)
+```
+.
+├── main.go            # Entry point: pprof, embedded FS, /api/* routes, app.Run()
+├── app.go             # Wails service — wires every subsystem, exposes ~25 frontend methods
+├── go.mod / go.sum    # Pure Go deps (no CGO; modernc.org/sqlite)
+├── Taskfile.yml       # task dev / task / task tidy / task clean
+├── wails.json         # Wails project metadata
+├── winres/            # Windows .exe icon + manifest (go-winres)
+├── internal/          # Backend packages (api, scheduler, coordinator, database, config, charts, utils)
+├── frontend/          # HTML/JS/CSS — go:embed'ed into the binary
+├── scripts/           # PowerShell helpers for capturing/comparing pprof profiles
+└── lightweight-charts-src/  # Upstream LWC source — reference only, not loaded at runtime
+```
 
 ## Memory Profiling
 
-The app includes built-in memory profiling. While running, access:
-- `http://localhost:6060/debug/pprof/heap` - Heap profile
-- Use `go tool pprof http://localhost:6060/debug/pprof/heap` to analyze
+The app includes built-in memory profiling. While running:
+- `http://localhost:6060/debug/pprof/heap` — heap profile
+- `go tool pprof http://localhost:6060/debug/pprof/heap` to analyze
+
+PowerShell helpers in `scripts/`:
+- `.\scripts\capture_pprof.ps1` — snapshot the live process
+- `.\scripts\compare_pprof.ps1 before.pb.gz after.pb.gz` — diff two snapshots
